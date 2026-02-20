@@ -1,65 +1,98 @@
-import Image from "next/image";
+import { fetchApi } from '@/lib/api';
 
-export default function Home() {
+interface PostMetrics {
+  total: number;
+  successful: number;
+  failed: number;
+  blocked: number;
+}
+
+interface RecentPost {
+  id: string;
+  status: string;
+  createdAt: string;
+  video: { title: string };
+  variant: { text: string };
+}
+
+export default async function DashboardHome() {
+  const metrics = await fetchApi<PostMetrics>('/stats/posts/metrics', { next: { revalidate: 10 } }).catch(() => ({
+    total: 0, successful: 0, failed: 0, blocked: 0
+  }));
+
+  const recentPosts = await fetchApi<RecentPost[]>('/stats/posts/recent', { next: { revalidate: 10 } }).catch(() => []);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="p-8 max-w-7xl mx-auto space-y-8">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h1>
+        <p className="text-muted-foreground mt-2">Overview of your X Traffic Agent publishing performance.</p>
+      </div>
+
+      {/* Metrics Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: 'Total Posts Processed', value: metrics.total, color: 'text-blue-400' },
+          { label: 'Successfully Posted', value: metrics.successful, color: 'text-emerald-400' },
+          { label: 'Failed (Retryable/Perm)', value: metrics.failed, color: 'text-rose-400' },
+          { label: 'Blocked (Guard/Policy)', value: metrics.blocked, color: 'text-amber-400' },
+        ].map((stat, i) => (
+          <div key={i} className="glass p-6 rounded-xl relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>
+            <p className={`text-4xl font-bold mt-2 ${stat.color}`}>{stat.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Recent Activity Table Placeholder */}
+      <div className="glass rounded-xl overflow-hidden border border-white/5">
+        <div className="p-6 border-b border-white/5">
+          <h2 className="text-lg font-semibold text-foreground">Recent Activity</h2>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs text-muted-foreground bg-black/20 uppercase">
+              <tr>
+                <th className="px-6 py-4 font-medium">Status</th>
+                <th className="px-6 py-4 font-medium">Video / Campaign</th>
+                <th className="px-6 py-4 font-medium">Variant Copy</th>
+                <th className="px-6 py-4 font-medium text-right">Time</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {recentPosts.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-8 text-center text-muted-foreground">
+                    No recent activity found.
+                  </td>
+                </tr>
+              ) : (
+                recentPosts.map((post) => (
+                  <tr key={post.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border
+                        ${post.status === 'POSTED' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                          post.status === 'FAILED' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
+                            'bg-amber-500/10 text-amber-400 border-amber-500/20'}
+                      `}>
+                        {post.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-foreground">{post.video?.title || 'Unknown Video'}</td>
+                    <td className="px-6 py-4 text-muted-foreground max-w-sm truncate">
+                      {post.variant?.text || 'No copy generated.'}
+                    </td>
+                    <td className="px-6 py-4 text-right text-muted-foreground">
+                      {new Date(post.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
