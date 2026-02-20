@@ -1,5 +1,7 @@
 import { fetchApi } from '@/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 interface PostMetrics {
   total: number;
   successful: number;
